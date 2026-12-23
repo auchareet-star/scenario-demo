@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow ลูกหนี้รายสิทธิ · ปู่เจ้าฯ</title>
+<meta name="claude:search" content="Internal working document mapping each insurance right of a hospital to the accounts-receivable stages: debt set-up, claim submission, REP, statement, payment and write-off. A colour-coded matrix shows which stages the HIS already supports, which are partial or manual, which are missing and which happen outside the system, followed by a gap list and questions.">
+<style>
+  :root { --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --bg:#f8fafc; --card:#fff; --primary:#1d3fb8; --primary-soft:#e8edfb;
+    --ok:#15803d; --ok-soft:#e7f6ec; --part:#b45309; --part-soft:#fdf3e3; --no:#b91c1c; --no-soft:#fdecec; --out:#475569; --out-soft:#eef1f5; --unk:#6d28d9; --unk-soft:#f1eafd; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; font-family: "Sarabun","Noto Sans Thai","Segoe UI",Tahoma,sans-serif; color: var(--ink); background: var(--bg); line-height: 1.55; }
+  main { max-width: 1320px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 1.35rem; margin: 0 0 4px; }
+  h2 { font-size: 1.08rem; margin: 26px 0 10px; }
+  .sub { color: var(--muted); font-size: .9rem; margin: 0 0 14px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: .88rem; }
+  .k { display: inline-block; padding: 1px 8px; border-radius: 6px; font-weight: 600; }
+  .ok { background: var(--ok-soft); color: var(--ok); } .part { background: var(--part-soft); color: var(--part); }
+  .no { background: var(--no-soft); color: var(--no); } .out { background: var(--out-soft); color: var(--out); }
+  .unk { background: var(--unk-soft); color: var(--unk); } .na { color: #9ca3af; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .86rem; }
+  th, td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; text-align: left; }
+  thead th { background: var(--primary-soft); color: var(--primary); position: sticky; top: 0; }
+  td.right { font-weight: 600; white-space: nowrap; }
+  td.grp { background: var(--bg); font-weight: 700; color: var(--primary); }
+  td.cell { min-width: 150px; }
+  td.cell b { display: block; font-size: .8rem; }
+  .src { color: var(--muted); font-size: .8rem; }
+  .sheet { display: block; margin-top: 3px; font-size: .78rem; color: var(--unk); }
+  ul, ol { margin: 6px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .find li b { color: var(--primary); }
+  footer { max-width: 1320px; margin: 0 auto; padding: 0 20px 30px; font-size: .82rem; color: var(--muted); }
+  @media print { thead th { position: static; } section { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Flow ลูกหนี้รายสิทธิ · ปู่เจ้าฯ</h1>
+  <p class="sub">จากชีต <a href="https://docs.google.com/spreadsheets/d/1MbY_hk-6A2x70CEnRz5EwDrUxs-huor0C9pq3v4Gbvk/edit" target="_blank" rel="noopener">"ปู่เจ้า 21-07-2026"</a> (แท็บ จัดเก็บรายได้ / ชีต1 / ลูกหนี้ค่ารักษาพยาบาล) เทียบกับ HAOS บน <code>origin/develop</code> @ dd9a370887 และสถานะในชีต <a href="https://docs.google.com/spreadsheets/d/1RAjJVaprIDLzYISQgk2jwrPNhgpNqCLMvxqW33GeJFQ/edit" target="_blank" rel="noopener">MSPH Requirement_Checklist V.1.2.0</a> (แท็บ M16-17) · จัดทำ 14/12/2569 · เอกสารภายใน ห้ามส่งโรงพยาบาล</p>
+
+  <section>
+    <b>สรุป</b>
+    <ul class="find">
+      <li><b>ตั้งหนี้ / รับชำระ / ตัดหนี้ ใช้ได้ทุกสิทธิที่เป็นเครดิต</b> ตัดหนี้ได้ 2 ทาง: เลือกใบวางบิล หรือพิมพ์ HN ในหน้าตัดหนี้เพื่อตัดรายบุคคลโดยไม่ต้องมีใบวางบิล (ถ้าไม่ใส่ HN จะเห็นเฉพาะใบแจ้งหนี้ที่อยู่ในใบวางบิลแล้ว · <code>ArDebtSettlementService.cs:389-411</code>) ตัดได้รายบรรทัดใบแจ้งหนี้ · ซ้อมใน D5.11 / D5.12 และรับชำระได้ เงินสด/โอน/บัตร/เช็ค</li>
+      <li><b>ส่งเบิกเป็นไฟล์ได้ครึ่งเดียว</b>: e-Claim New / ODS, CSOP, SSOP มีแล้ว · CIPN, AIPN (ผู้ป่วยใน ข้าราชการ/ประกันสังคม) ยังไม่มี · Paper Claim (#60) และ NAP (#44) อยู่ระหว่างพัฒนา</li>
+      <li><b>รับผลตอบกลับ (REP) แบบ import ไฟล์ได้เฉพาะ CSOP</b> สิทธิอื่น (UC, ประกันสังคม) ต้องอัปเดตผลทีละรายการด้วยมือ</li>
+      <li><b>Statement (STM) ยังไม่มีทุกสิทธิ</b> (#54 อยู่ระหว่างพัฒนา) ยอดที่กองทุนโอนจริงต้องคีย์ตอนตัดหนี้เอง</li>
+      <li><b>ชีตยังไม่ครบ</b>: ไม่มีแถวข้าราชการ / อปท. ทั่วไป (มีแค่ HD) · S ปกส.ทันตกรรม, S HD, LGO HD, OFC HD, PCU3, VIP ไม่ระบุช่องทาง · UCEP / Cath Lab / HD ยังเขียนว่า "ยังไม่มีข้อมูล"</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="legend">
+      <span><span class="k ok">มี</span> ใช้ได้ใน HAOS</span>
+      <span><span class="k part">บางส่วน</span> ทำได้บางกรณีหรือต้องทำมือ</span>
+      <span><span class="k no">ยังไม่มี</span> ต้องพัฒนา</span>
+      <span><span class="k out">นอก HIS</span> ทำในระบบกองทุน / ระบบภายนอก</span>
+      <span><span class="k unk">ชีตไม่ระบุ</span> ต้องถาม รพ.</span>
+      <span><span class="na">—</span> ไม่ใช้ขั้นนี้</span>
+    </div>
+    <p class="src" style="margin:8px 0 0">ข้อความสีม่วงใต้ช่อง = ข้อความที่ รพ. เขียนไว้ในชีต · ข้อมูลในตารางยังไม่ได้ยืนยันกับ รพ.</p>
+  </section>
+
+  <h2>ตาราง สิทธิ × ขั้นลูกหนี้</h2>
+  <div class="scroll"><table id="m"><thead><tr>
+    <th>สิทธิ</th><th>ช่องทางเบิก (ตามชีต)</th><th>ตั้งหนี้</th><th>ส่งเบิก</th><th>REP (ผลตอบกลับ)</th><th>STM (Statement)</th><th>รับชำระจริง</th><th>ตัดหนี้</th>
+  </tr></thead><tbody></tbody></table></div>
+
+  <h2>เงื่อนไขพิเศษในชีต เทียบกับ CF M16-17 / ระบบ</h2>
+  <div class="scroll"><table><thead><tr><th>เรื่อง (จากชีต)</th><th>สิทธิ</th><th>ใน HAOS / CF</th><th>ผล</th></tr></thead><tbody id="g"></tbody></table></div>
+
+  <h2>ขั้นตอนงานตามชีต1 (ใครทำอะไร)</h2>
+  <div class="scroll"><table><thead><tr><th>ขั้น</th><th>ปู่เจ้าฯ</th><th>ปากน้ำ</th><th>หน้าใน HAOS</th></tr></thead><tbody id="w"></tbody></table></div>
+
+  <h2>คำถามที่ต้องยืนยันกับ รพ.</h2>
+  <section><ol id="q"></ol></section>
+
+  <h2>ที่มาของข้อสรุปฝั่งระบบ</h2>
+  <section class="src"><ul>
+    <li>ส่งเบิก CSOP/SSOP/e-Claim New/ODS มีแล้ว · CIPN, AIPN, SIPO9, OPBKK ยังไม่ทำ: ตรวจโค้ด 11/12/2569 (<code>claim-submission-manage.component.ts</code> <code>onClickExportType()</code> เป็น TODO สำหรับรูปแบบที่ยังไม่ทำ)</li>
+    <li>Import REP เฉพาะ CSOP (ไฟล์ <code>cocdbil</code>): <code>ArClaimSubmissionService.ImportResponseAsync</code> มี fund guard ปฏิเสธสิทธิอื่น</li>
+    <li>ตัดหนี้โดยไม่มีใบวางบิลได้เมื่อค้นด้วย HN (ไม่ใส่ HN ระบบแสดงเฉพาะบิลสถานะรอตัดหนี้ที่อยู่ในใบวางบิล: <code>ArDebtSettlementService.cs:389-411</code>) ตัดรายบรรทัด และมีช่องเลขอ้างอิงการชำระ: <code>ArDebtSettlementCreateRequest</code> (<code>ArBillingSubmissionId</code> nullable, <code>BillDetailId</code>, <code>ReferenceNo</code>, เช็ค/โอน/บัตร)</li>
+    <li>วงเงินสิทธิ: <code>TbmRights.LimitMoney</code> (จำกัดวงเงินต่อครั้ง) และวงเงินที่สิทธิของผู้ป่วย มีที่เก็บแล้ว ยังไม่ได้ตรวจว่าระบบบังคับ lock วงเงินตอนสั่งค่าใช้จ่ายหรือไม่</li>
+    <li>สถานะข้อ # อ้างตามชีต MSPH Requirement (CF M16-17) ไม่ได้ตรวจโค้ดซ้ำทุกข้อ</li>
+  </ul></section>
+</main>
+<footer>เอกสารภายใน — ห้ามส่งโรงพยาบาล · ใช้ประกอบการคุยกับ BA/ทีม · ไม่ได้แก้ชีตต้นทาง</footer>
+
+<script>
+{
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const L = { ok: 'มี', part: 'บางส่วน', no: 'ยังไม่มี', out: 'นอก HIS', unk: 'ชีตไม่ระบุ' };
+  const c = (k, t) => [k, t];
+  const NA = c('na', '');
+
+  // ขั้นที่เหมือนกันทุกสิทธิเครดิต
+  const DEBT = c('ok', 'รายการตั้งหนี้ (จากใบแจ้งหนี้ OPD/IPD)');
+  const PAY = c('ok', 'ตัดหนี้ › วิธีรับชำระ เงินสด/โอน/บัตร/เช็ค → ใบเสร็จ RA');
+  const CUT = c('ok', 'ตัดรายบรรทัดใบแจ้งหนี้ · ค้นด้วย HN = ไม่ต้องมีใบวางบิล · ไม่ใส่ HN ต้องเลือกใบวางบิล');
+  const REP_MAN = c('part', 'อัปเดตผลรายรายการด้วยมือ · import ไฟล์ได้เฉพาะ CSOP');
+  const STM_NO = c('no', 'ไม่มี import Statement (#54) · คีย์ยอดที่ได้รับตอนตัดหนี้เอง');
+
+  const P = {
+    ecl: [DEBT, c('ok', 'ไฟล์ e-Claim New / ODS (#39 #40)'), REP_MAN, STM_NO, PAY, CUT],
+    paper: [DEBT, c('no', 'Paper Claim ยังไม่มี (#60) · ใช้ใบแจ้งหนี้ที่พิมพ์จากการเงินแทน'), NA, c('unk', 'กองทุนตอบกลับ/โอนเงินอย่างไร'), PAY, CUT],
+    ssop: [DEBT, c('part', 'SSOP (OPD) มี · AIPN (IPD) ยังไม่มี'), REP_MAN, STM_NO, PAY, CUT],
+    fund: [DEBT, c('out', 'กรอกในระบบกองทุนที่รับเบิก'), c('out', 'ผลอยู่ในระบบกองทุน · อัปเดตสถานะในรายการส่งเบิกด้วยมือได้'), STM_NO, PAY, CUT],
+    bill: [DEBT, c('ok', 'ใบวางบิล (รายการวางบิล)'), NA, NA, PAY, CUT],
+    unk: [DEBT, c('unk', 'ชีตไม่ระบุช่องทาง'), c('unk', ''), c('unk', ''), PAY, CUT],
+  };
+  const HD = 'HD: หน่วยไตเทียมภายนอกวางบิลกับ รพ. แล้ว รพ. เบิกแทน · "ยังไม่มีข้อมูล"';
+
+  // [สิทธิ, ช่องทางตามชีต, แบบ, {ช่องที่แทน}, {ข้อความชีตใต้ช่อง}]
+  const ROWS = [
+    ['บัตรทอง (UC)'],
+    ['UC ปู่เจ้า', 'e-Claim', 'ecl', {}, { 4: 'ออกใบเสร็จ', 5: 'ตัดรายบุคคล' }],
+    ['UC AE ในจังหวัด', 'ออก Invoice แล้วเบิกแยกเป็น Paper', 'paper', { 5: c('part', 'ตัดรายบรรทัดได้ · ไม่มีค้นหา/ตัดยกชุดด้วยเลขอ้างอิง มีแค่ช่องเลขอ้างอิงการชำระ') }, { 5: 'ตัดรายเลขอ้างอิง' }],
+    ['UC AE นอกจังหวัด', 'e-Claim', 'ecl'],
+    ['UC WalkIn ในจังหวัด', 'ออก Invoice แล้วเบิกแยกเป็น Paper', 'paper'],
+    ['UC WalkIn นอกจังหวัด', 'e-Claim', 'ecl'],
+    ['UC ผู้พิการในจังหวัด', 'e-Claim', 'ecl'],
+    ['UC ผู้พิการนอกจังหวัด', 'e-Claim', 'ecl'],
+    ['UC ผู้พิการ ปู่เจ้า', 'e-Claim', 'ecl'],
+    ['UC HD', 'e-Claim', 'ecl', {}, { 1: HD }],
+    ['NAP', 'ตรวจข้าม รพ.', 'unk', { 1: c('no', 'NAP ยังไม่มี (#44)') }],
+    ['ประกันสังคม / กองทุนทดแทน'],
+    ['S ปู่เจ้า', 'SSOP/AIPN', 'ssop'],
+    ['S ปากน้ำ', 'SSOP/AIPN', 'ssop'],
+    ['S ปกส 72 ชม.', 'ออก Invoice แล้วเบิกแยกเป็น Paper', 'paper'],
+    ['S CheckUp ปกส.', 'SSOP/AIPN · เบิกได้ปีปฏิทินละ 1 ครั้ง', 'ssop', { 0: c('part', 'ตั้งหนี้ได้ · ไม่มีการคุมสิทธิปีละ 1 ครั้ง') }],
+    ['S ปกส.ทันตกรรม', '—', 'unk'],
+    ['S HD', '—', 'unk', {}, { 1: HD }],
+    ['S กองทุนเงินทดแทน', 'ออก Invoice แล้วเบิกแยกเป็น Paper', 'paper', {}, { 1: 'บริษัทต้องกรอกในระบบ SSO ไม่กรอก = รพ. เรียกเก็บบริษัท' }],
+    ['UCEP'],
+    ['Ucep AE ทุกสิทธิ', 'กรอกผ่านระบบกองทุนที่รับเบิก', 'fund', {}, { 1: 'ยังไม่มีข้อมูล' }],
+    ['Ucep Cath Lab', 'กรอกผ่านระบบกองทุนที่รับเบิก', 'fund', {}, { 1: 'ศูนย์หัวใจภายนอกวางบิลกับ รพ. ให้ รพ. เบิกให้ · ยังไม่มีข้อมูล' }],
+    ['ประกัน / คู่สัญญา / พรบ.'],
+    ['ประกันชีวิต', 'iClaim หรือใบวางบิล (ต้องจองยอดก่อนถ้าทำนอก iClaim)', 'bill', { 1: c('part', 'ใบวางบิลมี · iClaim ทำนอก HIS · ไม่มีขั้นจองยอด') }],
+    ['บริษัทคู่สัญญา', 'ออกใบวางบิล', 'bill'],
+    ['พรบ', 'วงเงิน 30,000/ครั้ง · ออกเป็นใบสรุปค่ารักษา', 'bill', { 1: c('part', 'ใบวางบิลมี · ไม่มี template ใบสรุปค่ารักษา พรบ.') }, { 1: 'ยังไม่มี template' }],
+    ['เงินสด / HD สิทธิอื่น'],
+    ['เงินสด (ครอบครัวพนักงาน · PCU3 · VIP)', 'ชำระที่การเงิน · ครอบครัวพนักงานลด 30% บางรายการตอนสั่ง', null, null, null,
+      [c('part', 'ไม่มีลูกหนี้ปกติ · ค้างชำระใช้รับสภาพหนี้ (#24) → ตั้งหนี้ได้'), NA, NA, NA, c('ok', 'ใบเสร็จที่การเงิน / รับชำระหนี้ (#25)'), NA]],
+    ['LGO HD (อปท.)', '—', 'unk', {}, { 1: HD }],
+    ['OFC HD (ข้าราชการ)', '— (ถ้าเป็น CSOP: ส่งไฟล์และ import REP ได้ครบ ยกเว้น CIPN)', 'unk', {}, { 1: HD }],
+  ];
+
+  const td = ([k, t], note) =>
+    k === 'na' ? `<td class="cell na">—${note ? `<span class="sheet">ชีต: ${esc(note)}</span>` : ''}</td>`
+      : `<td class="cell"><span class="k ${k}">${L[k]}</span> ${esc(t)}${note ? `<span class="sheet">ชีต: ${esc(note)}</span>` : ''}</td>`;
+  document.querySelector('#m tbody').innerHTML = ROWS.map((r) => {
+    if (r.length === 1) return `<tr><td class="grp" colspan="8">${esc(r[0])}</td></tr>`;
+    const [name, ch, pat, over = {}, notes = {}, custom] = r;
+    const cells = (custom || P[pat]).map((x, i) => td((over && over[i]) || x, notes && notes[i]));
+    return `<tr><td class="right">${esc(name)}</td><td>${esc(ch)}</td>${cells.join('')}</tr>`;
+  }).join('');
+
+  const G = [
+    ['พรบ. วงเงิน 30,000/ครั้ง ต้อง lock และตรวจวงเงินของครั้งนั้นได้', 'พรบ', 'มีช่องวงเงินสิทธิ (TbmRights.LimitMoney) · ยังไม่ได้ตรวจว่าบังคับตอนสั่ง · #22 แสดงยอดคงเหลือสิทธิ (ชีตว่ามีแล้ว)', 'part'],
+    ['ส่วนเกินวงเงิน พรบ. เรียกเก็บสิทธิอื่น (UC, ประกันชีวิต) หรือผู้ป่วย', 'พรบ', 'โอนสิทธิค่าใช้จ่ายทำมือได้ (#14–16, D5.4) · ไม่มีโยกอัตโนมัติเมื่อเกินวงเงิน', 'part'],
+    ['พรบ. มีราคากลางของยา เวชภัณฑ์ ค่าแพทย์ · เกินราคากลางผู้ป่วยจ่าย', 'พรบ', 'ชุดราคาตามสิทธิมี (#56) · ไม่เห็นข้อราคากลาง พรบ. ใน CF · #26 ยาเฉพาะ พรบ. = หารือเพิ่มเติม', 'part'],
+    ['ใบสรุปค่ารักษา พรบ.', 'พรบ', 'ชีตบอกว่ายังไม่มี template · ไม่อยู่ใน CF', 'no'],
+    ['ครอบครัวพนักงานลด 30% บางรายการ ลดทันทีตอนสั่ง', 'เงินสด', 'ส่วนลดสวัสดิการทำหลังสั่ง (#8, D5.8) · ลดอัตโนมัติตามกลุ่ม #9 อยู่ระหว่างพัฒนา', 'part'],
+    ['ปกส. CheckUp เบิกได้ปีปฏิทินละ 1 ครั้ง', 'S CheckUp', 'ไม่เห็นใน CF · ไม่มีการนับครั้งต่อปีของสิทธิ', 'no'],
+    ['ค้างชำระ สิทธิติดตัวเป็น ปกส./UC ปู่เจ้า → โยกยอดไปสิทธิติดตัว · สิทธิอื่นคงค้างชำระ', 'ทุกสิทธิ', 'โอนสิทธิ OPD↔OPD (#14, D5.4) ทำมือได้', 'ok'],
+    ['ตัดหนี้รายบุคคล / รายเลขอ้างอิง', 'UC', 'รายบุคคลได้ · รายเลขอ้างอิง (ยกชุดตาม REP/STM) ยังไม่มี', 'part'],
+    ['Import REP / STM', 'UC, ปกส.', 'REP import เฉพาะ CSOP (#52) · STM ยังไม่มี (#54)', 'part'],
+    ['หน่วยงานภายนอก (ไตเทียม / ศูนย์หัวใจ) วางบิลกับ รพ. ให้ รพ. เบิกแทน', 'HD, Cath Lab', 'ไม่เห็นใน CF · ต้องมีเจ้าหนี้ฝั่งหน่วยงานภายนอกคู่กับลูกหนี้กองทุน', 'no'],
+    ['ตรวจใบเสร็จกับใบยาให้ตรงกัน · ปิดใบยาเมื่อมาแล้วไม่ได้รักษา/มาผิดนัด', 'ทุกสิทธิ', '#23 สรุปใบยาที่ยกเลิกรายวัน อยู่ระหว่างพัฒนา · ปิดบัญชีผู้ป่วยนอก #48 ชีตว่ามีแล้ว', 'part'],
+    ['รายงานแยกตามประเภทลูกหนี้ · ส่งบัญชี', 'ทุกสิทธิ', 'Dashboard ลูกหนี้แยกประเภทได้ (#45) · รายงานลูกหนี้ #55 ยังไม่มี', 'part'],
+    ['ส่งข้อมูลให้โปรแกรมบัญชี EZacc', 'ทุกสิทธิ', 'ไม่เห็นใน CF · ระบบมีตั้งค่า Interface (#58) แต่ไม่ได้ระบุ EZacc', 'unk'],
+    ['ลูกหนี้ค้างนานส่งฝ่ายกฎหมาย', 'เครดิต', '#71 ฟิลด์เลิกติดตามหนี้ = หารือเพิ่มเติม (หน้าทางเลือก)', 'part'],
+    ['ใบเสร็จเขียนมือ คุมเล่ม/เลขที่ (ปากน้ำ)', 'ทุกสิทธิ', 'เล่ม/เลขที่ต่อจุดรับเงิน ต่อกะ (D1)', 'ok'],
+    ['รับชำระเป็นเช็ค', 'เครดิต', 'ตัดหนี้รับเช็คได้ (ธนาคาร/สาขา)', 'ok'],
+  ];
+  document.getElementById('g').innerHTML = G.map(([a, b, d, k]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td><td>${esc(d)}</td><td><span class="k ${k}">${L[k]}</span></td></tr>`).join('');
+
+  const W = [
+    ['รับเอกสาร/ใบยาจากบัญชีหรือการเงิน', 'วางบิลรับเอกสารจากบัญชี (ปัจจุบันรับเป็นใบยา) · อยากได้รายงานแยกประเภทลูกหนี้', 'ลูกหนี้ได้จาก Invoice ที่พิมพ์จากการเงิน (ใบส่งยา)', 'ทะเบียนใบแจ้งหนี้ → รายการตั้งหนี้'],
+    ['ตั้งหนี้', 'บัญชีลูกหนี้ตั้งยอดหนี้', 'ลูกหนี้ตั้งยอดแล้วส่งบัญชี', 'รายการตั้งหนี้ (อนุมัติ / ลงบัญชี)'],
+    ['วางบิล / เรียกเก็บ', 'เร่งรัด (แผนกบัญชี) วางบิลไปบริษัท', 'หน่วยเร่งรัดวางบิล · พรบ. วางบิลหน่วยงานกลาง', 'รายการส่งเบิก / รายการวางบิล'],
+    ['รับชำระ + ออกใบเสร็จ', 'รับเงิน/เช็ค ออกใบเสร็จ · หน่วย พรบ. ออกใบเสร็จให้บริษัท', 'ตรวจสอบก่อนจ่ายตามบิล · หน่วยเร่งรัดออกใบเสร็จส่งบริษัท · ใบเสร็จเขียนมือคุมเล่ม', 'รายการตัดหนี้ (ใบเสร็จ RA)'],
+    ['ส่งบัญชี', 'รายงานนำส่งบัญชี · เก็บข้อมูลใน EZacc', 'ส่งบัญชีตัดออกชำระเงิน', 'ไม่มีรายงานนำส่ง (#55) · interface EZacc ไม่ระบุ'],
+    ['ติดตามค้างชำระ', 'ลูกหนี้เครดิตติดตามเอง · ลูกหนี้เงินสดการเงินติดตาม · หน่วย พรบ. ตามหนี้เอง', 'ค้างนานส่งหน่วยงานกฎหมาย', 'Dashboard ลูกหนี้ · รับสภาพหนี้/รับชำระหนี้'],
+  ];
+  document.getElementById('w').innerHTML = W.map((r) => `<tr>${r.map((x, i) => (i ? `<td>${esc(x)}</td>` : `<td class="right">${esc(x)}</td>`)).join('')}</tr>`).join('');
+
+  const Q = [
+    'ข้าราชการและ อปท. ทั่วไป (ไม่ใช่ HD) เบิกช่องทางไหน ชีตมีแค่ OFC HD / LGO HD',
+    'S ปกส.ทันตกรรม, S HD, LGO HD, OFC HD, PCU3, VIP เบิกช่องทางไหน',
+    'UC AE/WalkIn ในจังหวัดที่เบิกแบบ Paper: กองทุนตอบกลับและโอนเงินอย่างไร "ตัดรายเลขอ้างอิง" หมายถึงเลขอะไร',
+    'หน่วยไตเทียม/ศูนย์หัวใจภายนอก: ต้องการให้ HIS บันทึกยอดที่ต้องจ่ายคืนหน่วยงานนั้นด้วยหรือไม่ หรือดูแลนอกระบบ',
+    'พรบ.: ต้องการให้ระบบโยกส่วนเกินวงเงินไปสิทธิอื่นอัตโนมัติ หรือให้การเงินโอนสิทธิเอง · ราคากลางมาจากที่ไหน',
+    'ประกันชีวิต "จองยอดก่อน" หมายถึงขั้นตอนอะไร',
+    'ส่วนลดครอบครัวพนักงาน 30%: ใช้รายการไหนบ้าง และต้องลดทันทีตอนสั่ง (แทนการออกใบส่วนลดภายหลัง) ใช่หรือไม่',
+    'ส่งข้อมูลเข้า EZacc ต้องการรูปแบบไหน (ไฟล์ / รายงาน) และความถี่',
+    'ชีตนี้ลงวันที่ ก.ค. 2569 ยังเป็นปัจจุบันหรือไม่ เทียบกับ checklist ธ.ค.',
+  ];
+  document.getElementById('q').innerHTML = Q.map((x) => `<li>${esc(x)}</li>`).join('');
+}
+</script>
+</body>
+</html>
